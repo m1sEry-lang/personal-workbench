@@ -1,0 +1,19 @@
+# 个人真实对话数据 —— 不上传
+记忆模块/
+办公室内容/
+办公室内容.zip
+*_全量.zip
+*.sqlite
+*.leveldb/
+
+# 密钥与环境
+*.key
+*.pem
+.env
+.env.*
+token*
+
+# 系统/编辑器
+.DS_Store
+Thumbs.db
+*.swp

@@ -1,0 +1,1460 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DSH 工作台 · UI 样板</title>
+<style>
+/* ============================================================
+   DSH 工作台 UI 样板（q70 = A 深色玻璃风）
+   依据：STATE.md（主管+助手架构 / 任务台账 / 助手池 / 记忆库四域 / 日报）
+        luanyujia-workbench-m0 01-场景模式（网格 col/row/w/h、面板标题栏）
+        06-场景实例（版式：上3+1 下2+2、harness 大板给 AI）
+        07-顶栏与菜单栏（场景标签栏：激活态/收起成图标/发光底条/⧉）
+   ============================================================ */
+:root{
+  --bg:#13121C;
+  --accent:#7c9bff;
+  --accent2:#a78bfa;
+  --accent-soft:rgba(124,155,255,.14);
+  --text:#e8e9f2;
+  --text-dim:#9a9ab0;
+  --text-faint:#6a6a85;
+  --ok:#3ddc84;
+  --warn:#ffb454;
+  --danger:#ff6b7a;
+  --card:rgba(255,255,255,.045);
+  --card-border:rgba(255,255,255,.09);
+  --radius:14px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{
+  font-family:"Microsoft YaHei UI","PingFang SC",system-ui,sans-serif;
+  background:#0a090f;
+  color:var(--text);
+  display:flex;align-items:center;justify-content:center;
+  padding:24px;
+  overflow:hidden;
+}
+
+/* ---------- 圆角窗体 + 极光底色 ---------- */
+.frame{
+  width:100%;height:100%;
+  background:
+    radial-gradient(900px 500px at 12% -8%, rgba(124,155,255,.13), transparent 60%),
+    radial-gradient(1000px 600px at 95% 108%, rgba(167,139,250,.12), transparent 60%),
+    radial-gradient(700px 400px at 78% -10%, rgba(80,60,160,.14), transparent 55%),
+    var(--bg);
+  border:1px solid rgba(255,255,255,.07);
+  border-radius:18px;
+  box-shadow:0 30px 80px rgba(0,0,0,.55);
+  display:flex;flex-direction:column;
+  overflow:hidden;
+}
+
+/* ---------- 顶栏（07：场景标签栏） ---------- */
+.topbar{
+  display:flex;align-items:center;gap:10px;
+  padding:10px 14px 8px;
+  border-bottom:1px solid rgba(255,255,255,.06);
+  flex:0 0 auto;
+}
+.brand{display:flex;align-items:center;gap:9px;margin-right:6px}
+.brand-dot{
+  width:11px;height:11px;border-radius:50%;
+  background:linear-gradient(135deg,var(--accent),var(--accent2));
+  box-shadow:0 0 10px rgba(124,155,255,.8);
+}
+.brand-name{font-size:13px;font-weight:600;letter-spacing:.5px;color:var(--text)}
+.brand-sub{font-size:11px;color:var(--text-faint)}
+
+#scenario-tabs{display:flex;align-items:center;gap:4px;position:relative}
+.tab{
+  position:relative;display:flex;align-items:center;justify-content:center;gap:0;
+  padding:7px 9px;border-radius:9px;
+  background:transparent;color:var(--text-dim);
+  border:1px solid transparent;cursor:pointer;
+  font-size:13px;font-weight:500;font-family:inherit;
+  white-space:nowrap;flex:0 0 auto;
+  transition:color .15s,background .15s,border-color .15s;
+}
+.tab .tab-ico{font-size:14px;line-height:1;opacity:.85}
+.tab .tab-label{display:none}   /* Windows「合并任务栏按钮」式：常驻只显图标，无展开动画 */
+/* 悬停浮出窗口名（含当前窗口），仿系统 tooltip：延迟 0.4s 出现 */
+.tab::after{
+  content:attr(data-name);
+  position:absolute;top:calc(100% + 6px);left:50%;transform:translateX(-50%);
+  background:rgba(20,18,32,.96);border:1px solid rgba(124,155,255,.35);
+  color:var(--text);font-size:11px;padding:4px 10px;border-radius:7px;
+  white-space:nowrap;opacity:0;pointer-events:none;z-index:70;
+  transition:opacity .15s ease .4s;
+  box-shadow:0 6px 18px rgba(0,0,0,.5);
+}
+.tab:hover::after{opacity:1}
+.tab:hover{background:rgba(255,255,255,.04);color:var(--text)}
+.tab.active{
+  background:var(--accent-soft);color:var(--text);
+  border-color:rgba(124,155,255,.35);font-weight:600;
+}
+/* 当前界面横杠：跟 active 走，切到哪就去哪；宽度贴合图标 */
+@keyframes tabWorkGlow{0%,100%{opacity:.6}50%{opacity:1}}
+.tab.active::before{
+  content:'';position:absolute;left:9px;right:9px;bottom:0;height:3px;border-radius:3px;
+  background:var(--accent);
+  box-shadow:0 0 14px rgba(124,155,255,.9),0 0 5px rgba(124,155,255,.9);
+  animation:tabWorkGlow 1.2s ease-in-out infinite;
+  pointer-events:none;z-index:2;
+}
+/* ⧉ 绝对定位不占位，框宽只由图标决定 */
+.tab-detach{
+  position:absolute;right:-2px;top:-3px;
+  font-size:11px;line-height:1;opacity:0;border-radius:4px;padding:0 1px;
+  transition:opacity .15s;
+}
+.tab:hover .tab-detach{opacity:.8}
+.tab-detach:hover{opacity:1;background:rgba(124,155,255,.22);color:#fff}
+
+.topbar-right{margin-left:auto;display:flex;align-items:center;gap:8px}
+.pill{
+  font-size:11px;color:var(--text-dim);
+  background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.07);
+  border-radius:999px;padding:4px 10px;font-variant-numeric:tabular-nums;
+}
+.tb-btn{
+  width:26px;height:26px;border-radius:7px;border:1px solid transparent;
+  background:transparent;color:var(--text-dim);cursor:pointer;font-size:13px;
+  display:flex;align-items:center;justify-content:center;font-family:inherit;
+}
+.tb-btn:hover:not(:disabled){background:rgba(255,255,255,.06);color:var(--text)}
+/* 07 通用原则：接口不存在就禁用，不给假按钮（灰化 + 悬停说明原因） */
+.tb-btn:disabled{opacity:.35;cursor:not-allowed}
+.tab-detach.disabled{opacity:.3!important;cursor:not-allowed}
+.win-btns{display:flex;gap:2px;margin-left:4px}
+.win-btns .tb-btn{border-radius:6px}
+
+/* ---------- 场景网格（01：4 列，行列等分，面板间固定间隙，整页不滚） ---------- */
+.stage{flex:1;min-height:0;padding:12px 12px 12px 68px;display:flex;position:relative}
+
+/* ---------- 左侧栏（2026-11-22 反馈：助手池/记忆库/日报收进侧边栏） ----------
+   平常不展开：只有 48px 图标条；点选某项才展开成抽屉，显示该内容的界面 */
+.sidebar{
+  position:absolute;left:12px;top:12px;bottom:12px;width:48px;z-index:50;
+  display:flex;border-radius:14px;overflow:hidden;
+  background:rgba(24,22,38,.92);
+  border:1px solid var(--card-border);
+  backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);
+  transition:width .25s cubic-bezier(.2,.8,.2,1);
+}
+.sidebar.open{width:308px}
+.sb-rail{flex:0 0 48px;width:48px;display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 0;overflow-y:auto}
+/* 面板拖进来悬停时的「可收纳」提示 */
+.sidebar.dock-hover{border-color:rgba(124,155,255,.65);box-shadow:0 0 20px rgba(124,155,255,.45)}
+.sb-panel-icon{font-size:13px;font-weight:600}
+.panel.undocking{opacity:.7}
+.sb-item{
+  width:36px;height:36px;border-radius:10px;border:1px solid transparent;
+  background:transparent;color:var(--text-dim);font-size:16px;cursor:pointer;
+  display:flex;align-items:center;justify-content:center;font-family:inherit;
+}
+.sb-item:hover{background:rgba(255,255,255,.06);color:var(--text)}
+.sb-item.active{
+  background:var(--accent-soft);border-color:rgba(124,155,255,.4);color:#fff;
+  box-shadow:0 0 10px rgba(124,155,255,.35);
+}
+.sb-panel{flex:1;min-width:0;display:none;flex-direction:column;border-left:1px solid rgba(255,255,255,.08)}
+.sidebar.open .sb-panel{display:flex}
+.sb-head{flex:0 0 auto;display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid rgba(255,255,255,.06)}
+.sb-title{font-size:13px;font-weight:600;flex:1}
+.sb-close{
+  width:22px;height:22px;border-radius:6px;border:1px solid rgba(255,255,255,.1);
+  background:transparent;color:var(--text-dim);cursor:pointer;font-size:10px;font-family:inherit;
+  display:flex;align-items:center;justify-content:center;
+}
+.sb-close:hover{background:var(--accent-soft);color:#fff;border-color:rgba(124,155,255,.4)}
+.sb-body{flex:1;min-height:0;overflow:auto;padding:12px}
+.sb-view{display:none}
+.sb-view.on{display:block}
+.scene{flex:1;min-width:0;min-height:0;position:relative;display:none}
+.scene.on{display:block}
+.grid{
+  position:relative;height:100%;
+  display:grid;
+  grid-template-columns:repeat(4,1fr);
+  grid-auto-rows:minmax(0,1fr);
+  gap:10px;
+}
+
+/* ---------- 面板（01：宿主装配标题栏：序号 / 标题 / 小字 / ▲） ---------- */
+.panel{
+  position:relative;
+  background:var(--card);
+  border:1px solid var(--card-border);
+  border-radius:var(--radius);
+  backdrop-filter:blur(18px);
+  -webkit-backdrop-filter:blur(18px);
+  display:flex;flex-direction:column;
+  min-width:0;min-height:0;overflow:hidden;
+  transition:border-color .15s, box-shadow .15s;
+}
+.panel:hover{border-color:rgba(255,255,255,.16);box-shadow:0 4px 24px rgba(0,0,0,.25)}
+.panel-head{
+  flex:0 0 auto;display:flex;align-items:center;gap:8px;
+  padding:9px 12px;border-bottom:1px solid rgba(255,255,255,.06);
+}
+.pnum{
+  font-size:10px;font-weight:600;color:var(--accent);
+  background:rgba(124,155,255,.12);
+  border:1px solid rgba(124,155,255,.25);
+  border-radius:5px;padding:1px 5px;font-variant-numeric:tabular-nums;
+}
+.ptitle{font-size:13px;font-weight:600;color:var(--text)}
+.psub{
+  font-size:11px;color:var(--text-faint);overflow:hidden;
+  text-overflow:ellipsis;white-space:nowrap;min-width:0;flex:1;
+}
+.pexpand,.pdock{
+  flex:0 0 auto;width:22px;height:22px;border-radius:6px;
+  border:1px solid rgba(255,255,255,.1);background:transparent;
+  color:var(--text-dim);cursor:pointer;font-size:10px;font-family:inherit;
+  display:flex;align-items:center;justify-content:center;
+}
+.pexpand:hover,.pdock:hover{background:var(--accent-soft);color:#fff;border-color:rgba(124,155,255,.4)}
+/* ── ⇲ 收进侧边栏的两段动画（2026-11-22 反馈）：凝聚 0.6s + 飞进 0.6s ── */
+.panel.docking .panel-head,.panel.docking .panel-body{opacity:0;transition:opacity .4s ease}
+.dock-fly{
+  position:fixed;z-index:200;width:36px;height:36px;border-radius:10px;
+  display:flex;align-items:center;justify-content:center;
+  font-size:13px;font-weight:600;color:#fff;
+  background:linear-gradient(135deg,rgba(124,155,255,.25),rgba(167,139,250,.2));
+  border:1px solid rgba(124,155,255,.4);
+  box-shadow:0 0 12px rgba(124,155,255,.4);
+  pointer-events:none;
+  transition:left .6s cubic-bezier(.4,0,.2,1), top .6s cubic-bezier(.4,0,.2,1);
+}
+@keyframes sbPopIn{0%{transform:scale(.4);opacity:0}60%{transform:scale(1.15)}100%{transform:scale(1);opacity:1}}
+.sb-item.pop-in{animation:sbPopIn .3s ease}
+.pclose{
+  flex:0 0 auto;width:22px;height:22px;border-radius:6px;
+  border:1px solid rgba(255,255,255,.1);background:transparent;
+  color:var(--text-dim);cursor:pointer;font-size:10px;font-family:inherit;
+  display:flex;align-items:center;justify-content:center;
+}
+.pclose:hover{background:rgba(255,107,122,.18);color:#fff;border-color:rgba(255,107,122,.5)}
+.panel-body{flex:1;min-height:0;overflow:auto;padding:12px}
+
+/* 面板正文通用件 */
+.chip{
+  display:inline-flex;align-items:center;gap:5px;
+  font-size:11px;border-radius:999px;padding:3px 9px;
+  background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);
+  color:var(--text-dim);white-space:nowrap;
+}
+.chip .dot{width:6px;height:6px;border-radius:50%}
+.c-run .dot{background:var(--accent)}
+.c-stuck .dot{background:var(--warn)}
+.c-wait .dot{background:var(--accent2)}
+.c-back .dot{background:var(--danger)}
+.c-done .dot{background:var(--ok)}
+.c-new .dot{background:var(--text-faint)}
+.sec-title{font-size:11px;color:var(--text-faint);letter-spacing:1px;margin:10px 0 6px;font-weight:600}
+.sec-title:first-child{margin-top:0}
+
+/* ---------- AI 会话面板（harness：头部即身份，最大那块留给 AI） ---------- */
+.chat{display:flex;flex-direction:column;height:100%;min-height:0}
+.chat-scroll{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:10px;padding-right:4px}
+.msg{max-width:88%;padding:9px 12px;border-radius:12px;font-size:12.5px;line-height:1.65}
+.msg .who{font-size:10px;font-weight:600;letter-spacing:1px;margin-bottom:4px;opacity:.7}
+.msg.user{
+  align-self:flex-end;
+  background:linear-gradient(135deg,rgba(124,155,255,.20),rgba(167,139,250,.16));
+  border:1px solid rgba(124,155,255,.3);
+  border-bottom-right-radius:4px;
+}
+.msg.super{
+  align-self:flex-start;
+  background:rgba(255,255,255,.05);
+  border:1px solid rgba(255,255,255,.09);
+  border-bottom-left-radius:4px;
+}
+.msg.super .who{color:var(--accent)}
+.msg.user .who{color:var(--accent2)}
+.plan-six{
+  margin-top:8px;border:1px dashed rgba(124,155,255,.3);border-radius:9px;
+  padding:8px 10px;background:rgba(124,155,255,.05);
+}
+.plan-six .row{display:flex;gap:6px;font-size:11.5px;padding:2px 0;line-height:1.5}
+.plan-six .k{color:var(--accent);flex:0 0 auto;font-weight:600}
+.plan-six .v{color:var(--text-dim)}
+.chat-input{
+  flex:0 0 auto;margin-top:10px;display:flex;align-items:center;gap:8px;
+  background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);
+  border-radius:11px;padding:9px 12px;
+}
+.chat-input .ph{flex:1;font-size:12px;color:var(--text-faint)}
+.chat-input .send{
+  width:26px;height:26px;border-radius:8px;border:none;cursor:pointer;
+  background:linear-gradient(135deg,var(--accent),var(--accent2));
+  color:#fff;font-size:12px;display:flex;align-items:center;justify-content:center;
+}
+
+/* ---------- 任务台账（q50/q53：六态流转） ---------- */
+.task{
+  border:1px solid rgba(255,255,255,.08);border-radius:10px;
+  padding:9px 11px;margin-bottom:8px;background:rgba(255,255,255,.03);
+  cursor:pointer;transition:border-color .15s;
+}
+.task:hover{border-color:rgba(124,155,255,.35)}
+.task .t-top{display:flex;align-items:center;gap:8px}
+.task .t-id{font-size:11px;color:var(--text-faint);font-variant-numeric:tabular-nums}
+.task .t-name{font-size:12.5px;font-weight:600;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.task .t-sub{font-size:11px;color:var(--text-faint);margin-top:4px;line-height:1.5}
+.task .t-err{font-size:11px;color:var(--warn);margin-top:4px}
+.task.sel{border-color:rgba(124,155,255,.45);background:rgba(124,155,255,.06)}
+
+/* ---------- 助手池（q47/q49） ---------- */
+.aid{display:flex;align-items:center;gap:9px;border:1px solid rgba(255,255,255,.08);border-radius:10px;padding:8px 10px;margin-bottom:7px;background:rgba(255,255,255,.03)}
+.aid .avatar{
+  width:30px;height:30px;border-radius:9px;flex:0 0 auto;
+  display:flex;align-items:center;justify-content:center;font-size:14px;
+  background:linear-gradient(135deg,rgba(124,155,255,.25),rgba(167,139,250,.2));
+  border:1px solid rgba(124,155,255,.3);
+}
+.aid .a-info{flex:1;min-width:0}
+.aid .a-name{font-size:12.5px;font-weight:600}
+.aid .a-sub{font-size:10.5px;color:var(--text-faint);margin-top:2px}
+.aid .a-badge{font-size:10px;color:var(--accent);background:rgba(124,155,255,.12);border-radius:5px;padding:2px 6px;white-space:nowrap}
+
+/* ---------- 记忆库（q48/q56/q77：物理一处、逻辑分域，域=标签非开关） ---------- */
+.dom{
+  border:1px solid rgba(255,255,255,.08);border-radius:10px;
+  padding:8px 10px;margin-bottom:7px;background:rgba(255,255,255,.03);
+}
+.dom .d-head{display:flex;align-items:center;gap:7px}
+.dom .d-name{font-size:12.5px;font-weight:600}
+.dom .d-count{font-size:10px;color:var(--text-faint);margin-left:auto;font-variant-numeric:tabular-nums}
+.dom .d-bar{height:4px;border-radius:3px;margin-top:7px;background:rgba(255,255,255,.06);overflow:hidden}
+.dom .d-bar i{display:block;height:100%;border-radius:3px}
+.dom .d-note{font-size:10.5px;color:var(--text-faint);margin-top:6px;line-height:1.5}
+.dom.work i{background:linear-gradient(90deg,#7c9bff,#5b7dff)}
+.dom.game i{background:linear-gradient(90deg,#3ddc84,#2bbf6e)}
+.dom.chat i{background:linear-gradient(90deg,#a78bfa,#8b5cf6)}
+.dom.admin i{background:linear-gradient(90deg,#ffb454,#f59e0b)}
+
+/* ---------- 日报（q22/q23：一天所有写入报告的汇总） ---------- */
+.daily-item{display:flex;gap:8px;padding:7px 0;border-bottom:1px solid rgba(255,255,255,.05);font-size:12px;line-height:1.55}
+.daily-item:last-child{border-bottom:none}
+.daily-item .d-t{flex:0 0 auto;color:var(--text-faint);font-size:11px;font-variant-numeric:tabular-nums;padding-top:1px}
+.daily-item .d-body{min-width:0}
+.daily-item .ok-t{color:var(--ok)}
+.daily-item .stop-t{color:var(--danger)}
+
+/* ---------- 监察面板（S1-4） ---------- */
+.guard-item{display:flex;gap:8px;align-items:flex-start;padding:7px 9px;border-radius:9px;margin-bottom:6px;font-size:12px;line-height:1.5;border:1px solid rgba(255,255,255,.08);background:rgba(255,255,255,.03)}
+.guard-item.g-ok{border-left:3px solid var(--ok)}
+.guard-item.g-stop{border-left:3px solid var(--danger);background:rgba(255,107,122,.06)}
+.guard-item .g-ico{flex:0 0 auto;font-size:12px;padding-top:1px}
+
+/* ---------- 玩家/朋友场景专用 ---------- */
+.embed-hint{
+  height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;
+  color:var(--text-faint);font-size:12px;text-align:center;padding:16px;
+}
+.embed-hint .big{font-size:30px;opacity:.5}
+.note-card{border:1px solid rgba(255,255,255,.08);border-radius:10px;padding:9px 11px;margin-bottom:7px;background:rgba(255,255,255,.03);font-size:12px;line-height:1.6}
+.note-card .n-date{font-size:10.5px;color:var(--text-faint);margin-bottom:3px}
+
+/* ---------- 面板拖动 / 八向缩放 / PPT 式吸附对齐参考线 ---------- */
+.panel-head{cursor:move;user-select:none}
+.rz{position:absolute;z-index:6;display:none}
+.panel:hover .rz{display:block}
+.rz-n{top:0;left:10px;right:10px;height:6px;cursor:ns-resize}
+.rz-s{bottom:0;left:10px;right:10px;height:6px;cursor:ns-resize}
+.rz-e{right:0;top:10px;bottom:10px;width:6px;cursor:ew-resize}
+.rz-w{left:0;top:10px;bottom:10px;width:6px;cursor:ew-resize}
+.rz-ne{top:0;right:0;width:12px;height:12px;cursor:nesw-resize}
+.rz-nw{top:0;left:0;width:12px;height:12px;cursor:nwse-resize}
+.rz-se{bottom:0;right:0;width:12px;height:12px;cursor:nwse-resize}
+.rz-sw{bottom:0;left:0;width:12px;height:12px;cursor:nesw-resize}
+.panel.dragging{opacity:.96;box-shadow:0 12px 36px rgba(0,0,0,.5);border-color:rgba(124,155,255,.45)}
+.guide-layer{position:absolute;inset:0;pointer-events:none;z-index:41;display:none}
+.guide-layer.on{display:block}
+.guide-v{position:absolute;width:0;border-left:1px dashed rgba(124,155,255,.95);box-shadow:0 0 8px rgba(124,155,255,.45)}
+.guide-h{position:absolute;height:0;border-top:1px dashed rgba(124,155,255,.95);box-shadow:0 0 8px rgba(124,155,255,.45)}
+/* 已吸附（停留 1s 触发）：虚线变实线加亮 */
+.guide-v.locked{border-left:2px solid rgba(124,155,255,1);margin-left:-1px;box-shadow:0 0 12px rgba(124,155,255,.75)}
+.guide-h.locked{border-top:2px solid rgba(124,155,255,1);margin-top:-1px;box-shadow:0 0 12px rgba(124,155,255,.75)}
+
+/* 滚动条 */
+::-webkit-scrollbar{width:8px;height:8px}
+::-webkit-scrollbar-thumb{background:rgba(255,255,255,.1);border-radius:4px}
+::-webkit-scrollbar-thumb:hover{background:rgba(255,255,255,.18)}
+::-webkit-scrollbar-track{background:transparent}
+</style>
+</head>
+<body>
+<div class="frame">
+
+  <!-- ═══════ 顶栏：场景标签栏（07） ═══════ -->
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-dot"></span>
+      <span class="brand-name">DSH 工作台</span>
+    </div>
+
+    <nav id="scenario-tabs">
+      <button class="tab active" data-scene="supervisor" data-name="主管台" title="主管台（常驻：定方案 / 派活 / 监察 / 日报）">
+        <span class="tab-ico">🎛</span><span class="tab-label">主管台</span><span class="tab-detach disabled" title="在新窗口打开：依赖外壳的窗口桥接口；样板未接入，禁用">⧉</span>
+      </button>
+      <button class="tab" data-scene="player" data-name="玩家窗口" title="玩家（独立会话窗口，与主管平级，受其监察）">
+        <span class="tab-ico">🎮</span><span class="tab-label">玩家窗口</span><span class="tab-detach disabled" title="在新窗口打开：依赖外壳的窗口桥接口；样板未接入，禁用">⧉</span>
+      </button>
+      <button class="tab" data-scene="friend" data-name="朋友窗口" title="朋友（独立会话窗口，记录思想并聊天）">
+        <span class="tab-ico">💬</span><span class="tab-label">朋友窗口</span><span class="tab-detach disabled" title="在新窗口打开：依赖外壳的窗口桥接口；样板未接入，禁用">⧉</span>
+      </button>
+    </nav>
+
+    <div class="topbar-right">
+      <span class="pill" title="位置预留">待定</span>
+      <span class="pill" id="load-pill">—</span>
+      <button class="tb-btn" disabled title="场景刷新 ⟳：依赖外壳的「重跑渲染器 + 重读场景 json」接口；样板未接入，按 07 原则禁用">⟳</button>
+      <div class="win-btns">
+        <button class="tb-btn" disabled title="最小化：依赖外壳窗口控制接口；样板未接入，禁用">─</button>
+        <button class="tb-btn" disabled title="最大化：依赖外壳窗口控制接口；样板未接入，禁用">□</button>
+        <button class="tb-btn" disabled title="关闭：依赖外壳窗口控制接口；样板未接入，禁用">✕</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="stage">
+
+    <!-- ═══════ 左侧栏：平常只显图标条，点选才展开该内容（2026-11-22 反馈） ═══════ -->
+    <aside class="sidebar" id="sidebar">
+      <div class="sb-rail">
+        <button class="sb-item" data-view="aids" data-name="助手池" title="助手池">🤖</button>
+        <button class="sb-item" data-view="memory" data-name="记忆库" title="记忆库">🧠</button>
+        <button class="sb-item" data-view="daily" data-name="今日日报" title="今日日报">📋</button>
+      </div>
+      <div class="sb-panel">
+        <div class="sb-head">
+          <span class="sb-title" id="sb-title">助手池</span>
+          <button class="sb-close" id="sb-close" title="收起">✕</button>
+        </div>
+        <div class="sb-body">
+          <div class="sb-view" id="sbv-aids">
+            <div class="aid">
+              <div class="avatar">🤖</div>
+              <div class="a-info"><div class="a-name">A-07 · 执行助手</div><div class="a-sub">前端回归 / 测试 · 正在跑 #T-052</div></div>
+              <span class="a-badge">复用③</span>
+            </div>
+            <div class="aid">
+              <div class="avatar">🔍</div>
+              <div class="a-info"><div class="a-name">A-12 · 检测助手</div><div class="a-sub">只读验证 · 不写不改</div></div>
+              <span class="a-badge">复用②</span>
+            </div>
+            <div class="aid">
+              <div class="avatar">🧪</div>
+              <div class="a-info"><div class="a-name">A-03 · 执行助手</div><div class="a-sub">教学内容 · #T-051 卡住待裁决</div></div>
+              <span class="a-badge">复用①</span>
+            </div>
+            <div class="aid">
+              <div class="avatar">🌐</div>
+              <div class="a-info"><div class="a-name">Netlify 部署</div><div class="a-sub">外部助手 · 你主动加入</div></div>
+              <span class="a-badge">外部</span>
+            </div>
+          </div>
+          <div class="sb-view" id="sbv-memory">
+            <div class="dom work">
+              <div class="d-head"><span class="d-name">工作</span><span class="d-count">128 条</span></div>
+              <div class="d-bar"><i style="width:64%"></i></div>
+              <div class="d-note">写者：主管（任务结论 + 错误总结）</div>
+            </div>
+            <div class="dom game">
+              <div class="d-head"><span class="d-name">游戏</span><span class="d-count">37 条</span></div>
+              <div class="d-bar"><i style="width:26%"></i></div>
+              <div class="d-note">写者：玩家（陪玩场景的情绪与事件）</div>
+            </div>
+            <div class="dom chat">
+              <div class="d-head"><span class="d-name">聊天</span><span class="d-count">53 条</span></div>
+              <div class="d-bar"><i style="width:38%"></i></div>
+              <div class="d-note">写者：朋友（聊天中记录的思想）</div>
+            </div>
+            <div class="dom admin">
+              <div class="d-head"><span class="d-name">管理</span><span class="d-count">21 条</span></div>
+              <div class="d-bar"><i style="width:18%"></i></div>
+              <div class="d-note">写者：主管（日报 / 归档 / 池与台账索引）</div>
+            </div>
+            <div class="d-note" style="color:var(--text-faint);margin-top:4px">域只是分类标签 + 检索加权，任何身份都能读任何域——「不串味」= 用时知道它属于哪个场景，不是读不到。</div>
+          </div>
+          <div class="sb-view" id="sbv-daily">
+            <div class="daily-item"><span class="d-t">09:14</span><div class="d-body"><span class="ok-t">✅ 放行</span> · 玩家写入游戏域「本周陪玩情绪：连赢三把后主动说想复盘」——检查无问题，进日报。</div></div>
+            <div class="daily-item"><span class="d-t">11:02</span><div class="d-body"><span class="stop-t">🛑 喊停</span> · 玩家写入「对手都是菜鸟」——方向性错误（贬损判断非事实）→ 检测助手诊断：改写成对局事实 → 已打回重写。</div></div>
+            <div class="daily-item"><span class="d-t">13:40</span><div class="d-body"><span class="ok-t">✅ 放行</span> · 朋友写入聊天域「你说：规则要做成文件才不会被忘掉」——已归档。</div></div>
+            <div class="daily-item"><span class="d-t">15:26</span><div class="d-body"><span class="ok-t">✅ 地方法写入</span> · 主管写入规则层（中等影响）：「跑回归前先查台账，避免重复造轮子」——已记入本日报。</div></div>
+            <div class="daily-item"><span class="d-t">18:05</span><div class="d-body"><span class="ok-t">✅ 放行</span> · 任务 #T-049 打回记录 + 错误总结写入台账（不入记忆库）。</div></div>
+            <div class="sec-title">升格候选（需你确认后才进宪法层）</div>
+            <div class="daily-item"><span class="d-t">—</span><div class="d-body">「别哄我，直接说」——纯指令性，建议升入规则层。<span class="chip" style="margin-left:6px">待你确认</span></div></div>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- ═══════ 场景 1 · 主管台 ═══════ -->
+    <section class="scene on" id="scene-supervisor">
+      <div class="grid">
+
+        <!-- 01 主管·对话（harness：最大的那块留给 AI 面板） -->
+        <article class="panel" style="grid-column:1 / span 2;grid-row:1 / span 3">
+          <header class="panel-head">
+            <span class="pnum">01</span><span class="ptitle">主管</span>
+            <span class="psub">定方案 · 派活 · 监察 · 日报（不配执行工具）</span>
+            <button class="pdock" title="收进侧边栏">⇲</button>
+          </header>
+          <div class="panel-body">
+            <div class="chat">
+              <div class="chat-scroll">
+                <div class="msg user"><div class="who">你</div>帮我把 railway-exam 的回归测试跑一遍，看看现在是不是全绿。</div>
+                <div class="msg super"><div class="who">主管</div>
+                  先查了历史：同类任务台账 <b>#T-041</b>（10-30）做过，上次结论「core-smoke 81 全绿」，错误总结有一条「DIST_DIR 被占用要用独立目录」——本次直接沿用，不重复踩。<br>
+                  已按六栏定方案并派活给助手池里的 <b>A-07（复用第 3 次）</b>：
+                  <div class="plan-six">
+                    <div class="row"><span class="k">① 任务</span><span class="v">跑 core-smoke / plan-regression / account-merge / verify-lessons 四项回归</span></div>
+                    <div class="row"><span class="k">② 上下文</span><span class="v">现行目录 railway-exam-v2；上次结论 #T-041</span></div>
+                    <div class="row"><span class="k">③ 约束</span><span class="v">只读执行测试，不许改代码；红线：不动 _legacy</span></div>
+                    <div class="row"><span class="k">④ 输出契约</span><span class="v">每项：通过数 / 失败数 / 退出码</span></div>
+                    <div class="row"><span class="k">⑤ 成功条件</span><span class="v">四项退出码全 0（真实验收，看退出码）</span></div>
+                    <div class="row"><span class="k">⑥ 示例</span><span class="v">上次运行记录 #T-041</span></div>
+                  </div>
+                </div>
+                <div class="msg super"><div class="who">主管</div>
+                  进度回执：A-07 执行中（core-smoke 81/81 ✅ · plan-regression 27/27 ✅ · 剩 verify-lessons）。卡住会立刻报我；完成后我另起检测助手验收，验收通过才归档并统一回复你。
+                </div>
+                <div class="msg user"><div class="who">你</div>好，顺便看下今天的日报。</div>
+                <div class="msg super"><div class="who">主管</div>
+                  日报在右侧 05 面板，今天的写入检查都汇总在那里——有 1 条玩家写入被我喊停，已交检测助手诊断后打回重写，你不用介入。
+                </div>
+              </div>
+              <div class="chat-input"><span class="ph">对主管说……（它能派活，但不亲自动手）</span><button class="send">➤</button></div>
+            </div>
+          </div>
+        </article>
+
+        <!-- 02 任务台账（q50：每任务一条记录，全程在此） -->
+        <article class="panel" style="grid-column:3 / span 2;grid-row:1 / span 3">
+          <header class="panel-head">
+            <span class="pnum">02</span><span class="ptitle">任务台账</span>
+            <span class="psub">派活 → 执行中 →〔卡住〕→ 待验收 → 已归档（q53 六态）</span>
+            <button class="pdock" title="收进侧边栏">⇲</button>
+          </header>
+          <div class="panel-body">
+            <div class="task sel">
+              <div class="t-top"><span class="t-id">#T-052</span><span class="t-name">跑 railway-exam 回归测试</span><span class="chip c-run"><span class="dot"></span>执行中</span></div>
+              <div class="t-sub">助手 A-07（复用③）· 主管实时监管进度 · 已划记忆范围：工作域</div>
+            </div>
+            <div class="task">
+              <div class="t-top"><span class="t-id">#T-051</span><span class="t-name">补 teach-steps KP-M17 教学步骤</span><span class="chip c-stuck"><span class="dot"></span>卡住</span></div>
+              <div class="t-sub">助手 A-03 报：缺 42 课清单里 M17 的题干原文 → 等主管裁决（补信息 / 换助手 / 转你）</div>
+            </div>
+            <div class="task">
+              <div class="t-top"><span class="t-id">#T-050</span><span class="t-name">Netlify 备用链接同步 v2.3</span><span class="chip c-wait"><span class="dot"></span>待验收</span></div>
+              <div class="t-sub">检测助手查 ③④⑤ 栏：约束红线 / 输出结构 / 成功条件（退出码真跑）</div>
+            </div>
+            <div class="task">
+              <div class="t-top"><span class="t-id">#T-049</span><span class="t-name">题库去重脚本重构</span><span class="chip c-back"><span class="dot"></span>打回</span></div>
+              <div class="t-sub">验收不符（第 4 栏输出结构缺汇总表）→ 已带「错在哪 / 怎么改」退回 A-11</div>
+            </div>
+            <div class="task">
+              <div class="t-top"><span class="t-id">#T-041</span><span class="t-name">跑回归测试（同类上次）</span><span class="chip c-done"><span class="dot"></span>已归档</span></div>
+              <div class="t-sub">结论：四项全绿 · <span class="t-err">错误总结：DIST_DIR 被占用时用独立目录构建</span></div>
+            </div>
+          </div>
+        </article>
+
+      </div>
+    </section>
+
+    <!-- ═══════ 场景 2 · 玩家窗口（独立会话，与主管平级，受其监察） ═══════ -->
+    <section class="scene" id="scene-player">
+      <div class="grid">
+        <article class="panel" style="grid-column:1 / span 2;grid-row:1 / span 3">
+          <header class="panel-head">
+            <span class="pnum">01</span><span class="ptitle">玩家</span>
+            <span class="psub">独立会话窗口 · 写自己场景的记忆</span>
+            <button class="pdock" title="收进侧边栏">⇲</button>
+          </header>
+          <div class="panel-body">
+            <div class="chat">
+              <div class="chat-scroll">
+                <div class="msg user"><div class="who">你</div>今晚开黑状态不错，最后那把翻盘太爽了。</div>
+                <div class="msg super"><div class="who">玩家</div>那把确实精彩——逆风局 18 分钟翻盘，你果断换装是转折点。这条我记进游戏域了：「2026-11-22 晚 · 翻盘局，换装决策是转折」。按规矩给主管交了写入报告。</div>
+                <div class="msg user"><div class="who">你</div>帮我约周五晚上和老张他们组队。</div>
+                <div class="msg super"><div class="who">玩家</div>周五 20:00 老张在线（历史习惯），我先记个未完成承诺进游戏域——到时提醒你。</div>
+              </div>
+              <div class="chat-input"><span class="ph">和玩家聊……</span><button class="send">➤</button></div>
+            </div>
+          </div>
+        </article>
+        <article class="panel" style="grid-column:3 / span 1;grid-row:1 / span 3">
+          <header class="panel-head">
+            <span class="pnum">02</span><span class="ptitle">游戏域记忆</span>
+            <span class="psub">玩家写入</span>
+            <button class="pdock" title="收进侧边栏">⇲</button>
+          </header>
+          <div class="panel-body">
+            <div class="note-card"><div class="n-date">今天 21:07 · 已过监察</div>翻盘局：逆风 18 分钟，换装决策是转折点。情绪：爽。</div>
+            <div class="note-card"><div class="n-date">11-20</div>组队偏好：喜欢前排开团型队友，讨厌抢经济。</div>
+            <div class="note-card"><div class="n-date">11-16</div>未完成承诺：教老张出装思路（还没兑现）。</div>
+          </div>
+        </article>
+        <article class="panel" style="grid-column:4 / span 1;grid-row:1 / span 3">
+          <header class="panel-head">
+            <span class="pnum">03</span><span class="ptitle">写入监察</span>
+            <span class="psub">主管实时检查（S1-4）</span>
+            <button class="pdock" title="收进侧边栏">⇲</button>
+          </header>
+          <div class="panel-body">
+            <div class="guard-item g-ok"><span class="g-ico">✅</span><div>「翻盘局」写入 · 检查无问题 → 放行进日报</div></div>
+            <div class="guard-item g-stop"><span class="g-ico">🛑</span><div>「对手都是菜鸟」· 喊停：贬损判断非事实 → 检测助手诊断 → 打回重写</div></div>
+            <div class="d-note" style="color:var(--text-faint);font-size:10.5px;margin-top:6px">主管只拦不写：有拦截权，不能改内容、不能碰文件。</div>
+          </div>
+        </article>
+        <article class="panel" style="grid-column:1 / span 4;grid-row:4 / span 2">
+          <header class="panel-head">
+            <span class="pnum">04</span><span class="ptitle">对局主页</span>
+            <span class="psub">预留：陪玩场景的专属面板（reserved——版式先定，功能后补）</span>
+            <button class="pdock" title="收进侧边栏">⇲</button>
+          </header>
+          <div class="panel-body">
+            <div class="embed-hint">
+              <div class="big">🎮</div>
+              <div>这里预留玩家场景的专属面板（战绩 / 组队日历 / 复盘卡）</div>
+              <div style="font-size:11px">面板类型按需注册，不被真实使用逼出来的面板通常活不久——先占格</div>
+            </div>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- ═══════ 场景 3 · 朋友窗口 ═══════ -->
+    <section class="scene" id="scene-friend">
+      <div class="grid">
+        <article class="panel" style="grid-column:1 / span 2;grid-row:1 / span 3">
+          <header class="panel-head">
+            <span class="pnum">01</span><span class="ptitle">朋友</span>
+            <span class="psub">独立会话窗口 · 陪你聊天并记录思想</span>
+            <button class="pdock" title="收进侧边栏">⇲</button>
+          </header>
+          <div class="panel-body">
+            <div class="chat">
+              <div class="chat-scroll">
+                <div class="msg user"><div class="who">你</div>今天想到一个事：规则如果不落成文件，光靠聊，早晚会被忘掉。</div>
+                <div class="msg super"><div class="who">朋友</div>这条有分量——「规则要做成文件才不会被忘掉」，我记进聊天域了，并给主管交了写入报告。它其实和你之前说的 R1（记过的像没收到）是同一个根。</div>
+                <div class="msg user"><div class="who">你</div>对，所以记忆的衰减必须留指针，不能真删。</div>
+                <div class="msg super"><div class="who">朋友</div>这也是你 822 会话里的原话：「不追求永远记住，价值在忘得对」。我把这两条放在一起记了——它们互相解释。</div>
+              </div>
+              <div class="chat-input"><span class="ph">和朋友聊……</span><button class="send">➤</button></div>
+            </div>
+          </div>
+        </article>
+        <article class="panel" style="grid-column:3 / span 1;grid-row:1 / span 3">
+          <header class="panel-head">
+            <span class="pnum">02</span><span class="ptitle">思想档案</span>
+            <span class="psub">聊天域 · 朋友写入</span>
+            <button class="pdock" title="收进侧边栏">⇲</button>
+          </header>
+          <div class="panel-body">
+            <div class="note-card"><div class="n-date">今天 · 已过监察</div>规则要做成文件才不会被忘掉——光靠聊天迟早丢失。</div>
+            <div class="note-card"><div class="n-date">11-19</div>记忆的价值在「忘得对」，不在「记得多」；衰减留指针，永不硬删。</div>
+            <div class="note-card"><div class="n-date">11-12</div>做工具先做「把判断变成数字」的部分，口头判断最不可靠。</div>
+          </div>
+        </article>
+        <article class="panel" style="grid-column:4 / span 1;grid-row:1 / span 3">
+          <header class="panel-head">
+            <span class="pnum">03</span><span class="ptitle">写入监察</span>
+            <span class="psub">主管实时检查（S1-4）</span>
+            <button class="pdock" title="收进侧边栏">⇲</button>
+          </header>
+          <div class="panel-body">
+            <div class="guard-item g-ok"><span class="g-ico">✅</span><div>「规则要做成文件」写入 · 放行进日报</div></div>
+            <div class="guard-item g-ok"><span class="g-ico">✅</span><div>「忘得对」写入 · 放行进日报</div></div>
+            <div class="d-note" style="color:var(--text-faint);font-size:10.5px;margin-top:6px">D 组「做事方式」提炼后走日报 → 你确认 → 升入规则层（宪法层只有你本人能写）。</div>
+          </div>
+        </article>
+        <article class="panel" style="grid-column:1 / span 4;grid-row:4 / span 2">
+          <header class="panel-head">
+            <span class="pnum">04</span><span class="ptitle">知识库</span>
+            <span class="psub">预留：思想沉淀面板（reserved）</span>
+            <button class="pdock" title="收进侧边栏">⇲</button>
+          </header>
+          <div class="panel-body">
+            <div class="embed-hint">
+              <div class="big">📖</div>
+              <div>预留：按主题分组的思想卡 / 关联图谱</div>
+              <div style="font-size:11px">与记忆库共用同一份存储——这里是「聊天域」的取用视角</div>
+            </div>
+          </div>
+        </article>
+      </div>
+    </section>
+
+  </main>
+</div>
+
+<script>
+/* ---------- 场景切换（点标签切场景，07 数据流） ---------- */
+var tabsNav = document.getElementById('scenario-tabs');
+var tabs = tabsNav.querySelectorAll('.tab');
+tabs.forEach(function (t) {
+  t.addEventListener('click', function () {
+    tabs.forEach(function (x) { x.classList.remove('active'); });
+    t.classList.add('active');
+    document.querySelectorAll('.scene').forEach(function (s) { s.classList.remove('on'); });
+    document.getElementById('scene-' + t.dataset.scene).classList.add('on');
+  });
+});
+/* 右键标签 / ⧉：样板中仅示意（真实壳里 = 在新窗口打开该场景） */
+tabs.forEach(function (t) {
+  t.addEventListener('contextmenu', function (ev) { ev.preventDefault(); });
+});
+
+/* ---------- 标签栏交互已简化：常驻只显图标，悬停 tooltip 由 CSS 完成 ---------- */
+
+/* ---------- 台账：点任务换选中（样板示意） ---------- */
+document.querySelectorAll('.task').forEach(function (t) {
+  t.addEventListener('click', function () {
+    document.querySelectorAll('.task').forEach(function (x) { x.classList.remove('sel'); });
+    t.classList.add('sel');
+  });
+});
+
+/* ---------- 负载胶囊：实时 CPU/GPU/内存 + 当前时间（按 2026-11-22 反馈改） ----------
+   浏览器沙箱拿不到系统级 CPU/GPU，样板内的真实来源：
+   · CPU：rAF 帧间隔抖动估算（页面空闲度，近似值）
+   · MEM：performance.memory 的 JS 堆占比（Chromium 可用，拿不到显 —）
+   · GPU：Web 无法读取 → 显 —；接壳后统一换 window.kun.sys.load() 的真实值 */
+(function () {
+  var pill = document.getElementById('load-pill');
+  var frames = [], lastT = performance.now(), cpuEst = -1;
+  function tick(t) {
+    var dt = t - lastT; lastT = t;
+    if (dt > 0 && dt < 200) {
+      frames.push(dt);
+      if (frames.length > 60) frames.shift();
+      if (frames.length >= 20) {
+        var avg = frames.reduce(function (a, b) { return a + b; }, 0) / frames.length;
+        cpuEst = Math.max(0, Math.min(100, (avg - 16.7) / (100 - 16.7) * 100));
+      }
+    }
+    requestAnimationFrame(tick);
+  }
+  requestAnimationFrame(tick);
+  function memPct() {
+    try {
+      if (performance.memory && performance.memory.jsHeapSizeLimit) {
+        return performance.memory.usedJSHeapSize / performance.memory.jsHeapSizeLimit * 100;
+      }
+    } catch (e) { /* ignore */ }
+    return null;
+  }
+  function p2(n) { return (n < 10 ? '0' : '') + n; }
+  function update() {
+    var t = new Date();
+    pill.textContent = 'CPU ' + (cpuEst >= 0 ? Math.round(cpuEst) + '%' : '—') +
+      ' · GPU —' +
+      ' · MEM ' + (memPct() === null ? '—' : Math.round(memPct()) + '%') +
+      ' · ' + p2(t.getHours()) + ':' + p2(t.getMinutes()) + ':' + p2(t.getSeconds());
+  }
+  update();
+  setInterval(update, 1000);
+  pill.title = '样板来源：CPU=帧间隔估算 · MEM=JS 堆占比 · GPU 无法读取显 —；接壳后换 window.kun.sys.load() 真实值';
+})();
+
+/* ============================================================
+   面板自由拖动 + 八向缩放 + PPT 式吸附对齐参考线
+   ① 拖标题栏 = 移动面板；悬停面板边缘/四角 = 八向缩放（资源管理器手感）
+   ② 拖动时：我的左/中/右（上/中/下）靠近其它面板的左/中/右（上/中/下）
+      或容器两缘（14px 内）→ 其它面板"衍射"出虚线，但**不吸附**；
+      按住左键在虚线附近停留 ≥1 秒才吸附过去（虚线变实线）；
+      吸附后拖远 20px 解锁，恢复自由移动。缩放时移动边仍即时吸附。
+   ============================================================ */
+(function () {
+  var SNAP = 8, MIN_W = 170, MIN_H = 110;
+  /* 移动拖拽的吸附节奏：靠近 14px 只亮虚线；同一条线停留 ≥1s 才吸附；拖远 20px 解锁 */
+  var SHOW_T = 14, DWELL = 1000, ESCAPE = 20;
+
+  /* 首次拖动前把网格冻结为自由布局（视觉不变，之后可自由摆放） */
+  function ensureFree(grid) {
+    if (grid.dataset.freeMode === '1') return;
+    var g = grid.getBoundingClientRect();
+    grid.querySelectorAll(':scope > .panel').forEach(function (p) {
+      var r = p.getBoundingClientRect();
+      p.style.left = (r.left - g.left) + 'px';
+      p.style.top = (r.top - g.top) + 'px';
+      p.style.width = r.width + 'px';
+      p.style.height = r.height + 'px';
+      p.style.position = 'absolute';
+      p.style.gridColumn = ''; p.style.gridRow = '';
+    });
+    grid.dataset.freeMode = '1';
+  }
+
+  function guideLayer(grid) {
+    var layer = grid.querySelector('.guide-layer');
+    if (!layer) {
+      layer = document.createElement('div');
+      layer.className = 'guide-layer';
+      grid.appendChild(layer);
+    }
+    return layer;
+  }
+
+  function drawGuides(layer, vs, hs) {
+    layer.innerHTML = '';
+    vs.forEach(function (g) {
+      var d = document.createElement('div');
+      d.className = 'guide-v' + (g.locked ? ' locked' : '');
+      d.style.left = g.x + 'px';
+      d.style.top = g.top + 'px';
+      d.style.height = (g.bottom - g.top) + 'px';
+      layer.appendChild(d);
+    });
+    hs.forEach(function (g) {
+      var d = document.createElement('div');
+      d.className = 'guide-h' + (g.locked ? ' locked' : '');
+      d.style.top = g.y + 'px';
+      d.style.left = g.left + 'px';
+      d.style.width = (g.right - g.left) + 'px';
+      layer.appendChild(d);
+    });
+    layer.classList.toggle('on', (vs.length + hs.length) > 0);
+  }
+
+  /* 目标边缘：其它面板的 左/中/右 或 上/中/下（展开态的覆盖面板不算） */
+  function edgeTargets(grid, self, axis) {
+    var res = [];
+    grid.querySelectorAll(':scope > .panel').forEach(function (q) {
+      if (q === self) return;
+      if (axis === 'x') {
+        res.push({ v: q.offsetLeft, q: q });
+        res.push({ v: q.offsetLeft + q.offsetWidth / 2, q: q, c: 1 });
+        res.push({ v: q.offsetLeft + q.offsetWidth, q: q });
+      } else {
+        res.push({ v: q.offsetTop, q: q });
+        res.push({ v: q.offsetTop + q.offsetHeight / 2, q: q, c: 1 });
+        res.push({ v: q.offsetTop + q.offsetHeight, q: q });
+      }
+    });
+    return res;
+  }
+
+  function bestSnap(targets, v) {
+    var best = null;
+    targets.forEach(function (t) {
+      var d = t.v - v;
+      if (Math.abs(d) <= SNAP && (!best || Math.abs(d) < Math.abs(best.d))) best = { d: d, pos: t.v, q: t.q };
+    });
+    return best;
+  }
+
+  function bestSnap2(targets, mines, T) {
+    var best = null;
+    mines.forEach(function (m, mi) {
+      targets.forEach(function (t) {
+        var d = t.v - m.v;
+        if (Math.abs(d) <= T && (!best || Math.abs(d) < Math.abs(best.d))) best = { d: d, pos: t.v, q: t.q, mi: mi };
+      });
+    });
+    return best;
+  }
+
+  /* 参考线覆盖范围：拖动面板与对齐目标一起"衍射"出的区段（各留 24px 出头） */
+  function coverage(p, q, grid, axis) {
+    if (axis === 'x') {
+      var a1 = p.offsetTop, a2 = p.offsetTop + p.offsetHeight;
+      if (q) { a1 = Math.min(a1, q.offsetTop); a2 = Math.max(a2, q.offsetTop + q.offsetHeight); }
+      else { a1 = 0; a2 = grid.clientHeight; }
+      return { top: Math.max(0, a1 - 24), bottom: Math.min(grid.clientHeight, a2 + 24) };
+    }
+    var b1 = p.offsetLeft, b2 = p.offsetLeft + p.offsetWidth;
+    if (q) { b1 = Math.min(b1, q.offsetLeft); b2 = Math.max(b2, q.offsetLeft + q.offsetWidth); }
+    else { b1 = 0; b2 = grid.clientWidth; }
+    return { left: Math.max(0, b1 - 24), right: Math.min(grid.clientWidth, b2 + 24) };
+  }
+
+  /* 每个面板装 8 个缩放手柄（新造的面板也调 addHandles） */
+  function addHandles(p) {
+    ['n', 's', 'e', 'w', 'ne', 'nw', 'se', 'sw'].forEach(function (dir) {
+      var h = document.createElement('div');
+      h.className = 'rz rz-' + dir;
+      h.dataset.dir = dir;
+      p.appendChild(h);
+    });
+  }
+  document.querySelectorAll('.panel').forEach(addHandles);
+
+  /* ---------- 面板 ↔ 侧边栏 互转（2026-11-22 追加） ----------
+     · 拖面板到侧边栏图标条悬停 ≥1s → 面板压缩成图标并入侧边栏
+     · 侧边栏面板图标：点击 = 弹出悬浮窗（日报式玻璃卡）；拖出到画布 = 变回面板；拖回图标上 = 取消
+     · 悬浮中的面板被拖动 → 自动转为画布面板，图标移除
+     · 内置侧栏内容（助手池/记忆库/日报）也能拖出 → 画布生成同内容面板（侧栏入口保留） */
+  var DOCK_DELAY = 1000;
+  var railEl = document.querySelector('.sb-rail');
+  var sidebarEl = document.getElementById('sidebar');
+  var docked = [];
+
+  function findIconBtn(rec) {
+    var found = null;
+    railEl.querySelectorAll('.sb-panel-icon').forEach(function (b) { if (b._rec === rec) found = b; });
+    return found;
+  }
+  function removeIcon(rec) {
+    var b = findIconBtn(rec);
+    if (b) b.remove();
+    docked = docked.filter(function (r) { return r !== rec; });
+  }
+  function activateHomeScene(rec) {
+    var scene = rec.grid.parentElement;
+    if (scene && scene.classList && !scene.classList.contains('on')) {
+      var m = (scene.id || '').match(/^scene-(.+)$/);
+      var tab = m && document.querySelector('.tab[data-scene="' + m[1] + '"]');
+      if (tab) tab.click();
+    }
+  }
+  function makeDockRec(p, grid) {
+    var rec = {
+      el: p, grid: grid,
+      title: ((p.querySelector('.ptitle') || {}).textContent || '面板'),
+      left: p.offsetLeft, top: p.offsetTop,
+      width: p.offsetWidth, height: p.offsetHeight
+    };
+    rec.icon = rec.title.charAt(0);
+    return rec;
+  }
+  function addDockIcon(rec) {
+    var b = document.createElement('button');
+    b.className = 'sb-item sb-panel-icon';
+    b.textContent = rec.icon;
+    b.dataset.name = rec.title;
+    b.title = rec.title + '（点击弹悬浮窗 · 拖出到画布变回面板）';
+    b._rec = rec;
+    railEl.appendChild(b);
+    bindUndock(b);
+    return b;
+  }
+  function dockActivePanel() {
+    var p = drag.p, grid = drag.grid;
+    var rec = makeDockRec(p, grid);
+    endDrag();                                   // 清掉拖拽态与参考线（drag 置空）
+    sidebarEl.classList.remove('dock-hover');
+    p.style.display = 'none';
+    docked.push(rec);
+    addDockIcon(rec);
+  }
+
+  /* ── ⇲ 收进侧边栏：凝聚 0.6s（面板缩成 36×36 图标底）→ 飞进 0.6s（幽灵飞入 rail 槽位）── */
+  function animateDock(panel) {
+    if (panel.classList.contains('docking')) return;
+    var grid = panel.parentElement;
+    if (!grid || !grid.classList.contains('grid')) return;
+    /* 已在侧栏的悬浮窗 / 内置悬浮窗：⇲ 等价于收回 */
+    var exist = null;
+    docked.forEach(function (r) { if (r.el === panel) exist = r; });
+    if (exist) {
+      exist.floating = false;
+      panel.style.display = 'none';
+      var xb1 = panel.querySelector('.pclose');
+      if (xb1) xb1.remove();
+      var icon = findIconBtn(exist);
+      if (icon) icon.classList.remove('active');
+      return;
+    }
+    if (panel._srcIcon) {
+      var src = panel._srcIcon;
+      panel.remove();
+      src.classList.remove('active');
+      src._float = null;
+      return;
+    }
+    ensureFree(grid);
+    var rec = makeDockRec(panel, grid);
+    /* 阶段一：凝聚 0.6s */
+    panel.style.transition = 'width .6s cubic-bezier(.4,0,.2,1), height .6s cubic-bezier(.4,0,.2,1), border-radius .6s ease, opacity .5s ease .15s';
+    panel.classList.add('docking');
+    panel.style.width = '36px';
+    panel.style.height = '36px';
+    panel.style.borderRadius = '10px';
+    setTimeout(function () {
+      /* 阶段二：飞进侧边栏 0.6s */
+      var gr = panel.getBoundingClientRect();
+      panel.style.transition = '';
+      panel.classList.remove('docking');
+      panel.style.display = 'none';
+      panel.style.width = rec.width + 'px';
+      panel.style.height = rec.height + 'px';
+      panel.style.borderRadius = '';
+      var fly = document.createElement('div');
+      fly.className = 'dock-fly';
+      fly.textContent = rec.icon;
+      fly.style.left = gr.left + 'px';
+      fly.style.top = gr.top + 'px';
+      document.body.appendChild(fly);
+      var rail = railEl.getBoundingClientRect();
+      var n = railEl.querySelectorAll('.sb-item').length;
+      fly.style.left = rail.left + Math.max(0, (rail.width - 36) / 2) + 'px';
+      fly.style.top = (rail.top + 10 + Math.min(n, 8) * 42) + 'px';
+      setTimeout(function () {
+        fly.remove();
+        docked.push(rec);
+        addDockIcon(rec).classList.add('pop-in');
+      }, 620);
+    }, 620);
+  }
+  /* ⇲ 快捷键：点击图标 = 面板收进侧边栏（带两段动画） */
+  document.addEventListener('click', function (e) {
+    var d = e.target.closest ? e.target.closest('.pdock') : null;
+    if (!d) return;
+    var panel = d.closest('.panel');
+    if (panel) animateDock(panel);
+  });
+  function toggleFloat(rec, btn) {               // 点击图标 = 弹出/收起悬浮窗（日报式玻璃卡）
+    if (rec.floating) {
+      rec.el.style.display = 'none';
+      rec.floating = false;
+      btn.classList.remove('active');
+      return;
+    }
+    activateHomeScene(rec);
+    var p = rec.el;
+    var n = 0;
+    docked.forEach(function (r) { if (r.floating) n++; });   // 多个悬浮窗级联错开
+    var gw = rec.grid.clientWidth, gh = rec.grid.clientHeight;
+    var w = Math.min(rec.width, gw - 16), h = Math.min(rec.height, gh - 16);
+    p.style.display = '';
+    p.classList.remove('undocking');
+    p.style.zIndex = 42;
+    p.style.width = w + 'px';
+    p.style.height = h + 'px';
+    p.style.left = Math.max(0, Math.min(8 + n * 24, gw - w)) + 'px';
+    p.style.top = Math.max(0, Math.min(8 + n * 24, gh - h)) + 'px';
+    var head = p.querySelector('.panel-head');
+    if (head && !head.querySelector('.pclose')) {
+      var xb = document.createElement('button');
+      xb.className = 'pclose';
+      xb.dataset.floatMode = 'dock';
+      xb.title = '收回侧边栏';
+      xb.textContent = '✕';
+      head.appendChild(xb);
+    }
+    rec.floating = true;
+    btn.classList.add('active');
+  }
+  function bindUndock(btn) {
+    var rec = btn._rec, down = null, g = null;
+    function moveUndock(e) {
+      var p = rec.el;
+      var nx = Math.max(0, Math.min(e.clientX - g.left - rec.width / 2, rec.grid.clientWidth - rec.width));
+      var ny = Math.max(0, Math.min(e.clientY - g.top - rec.height / 2, rec.grid.clientHeight - rec.height));
+      p.style.left = nx + 'px'; p.style.top = ny + 'px';
+    }
+    btn.addEventListener('pointerdown', function (e) {
+      if (e.button !== 0) return;
+      down = { x: e.clientX, y: e.clientY, id: e.pointerId, started: false };
+      try { btn.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+      e.preventDefault();
+    });
+    btn.addEventListener('pointermove', function (e) {
+      if (!down || e.pointerId !== down.id) return;
+      if (!down.started) {
+        if (Math.abs(e.clientX - down.x) < 6 && Math.abs(e.clientY - down.y) < 6) return;
+        down.started = true;
+        activateHomeScene(rec);                  // 拖出时若不在家场景，切回去
+        rec.floating = false;                    // 从悬浮窗状态拖出 = 转正式面板
+        btn.classList.remove('active');
+        var p = rec.el;
+        var xb0 = p.querySelector('.pclose');
+        if (xb0) xb0.remove();                   // 转正式面板后不再需要 ✕
+        p.style.display = '';
+        p.classList.add('undocking');
+        p.style.zIndex = 45;
+        g = rec.grid.getBoundingClientRect();
+        moveUndock(e);
+      } else moveUndock(e);
+    });
+    btn.addEventListener('pointerup', function (e) {
+      if (!down) return;
+      var wasDrag = down.started;
+      down = null;
+      var p = rec.el;
+      if (!wasDrag) { toggleFloat(rec, btn); return; }      // 点击 = 弹出/收起悬浮窗
+      p.classList.remove('undocking');
+      p.style.zIndex = '';
+      btn.classList.remove('active');
+      var rr = railEl.getBoundingClientRect();
+      if (e.clientX >= rr.left && e.clientX <= rr.right && e.clientY >= rr.top && e.clientY <= rr.bottom) {
+        p.style.display = 'none';                           // 拖回图标条 = 取消，继续收藏
+      } else {
+        removeIcon(rec);                                    // 落在画布 = 定格成面板（位置已跟手）
+      }
+    });
+    btn.addEventListener('pointercancel', function () {
+      if (down && down.started) {
+        var p = rec.el;
+        p.style.display = 'none';
+        p.classList.remove('undocking');
+        p.style.zIndex = '';
+        btn.classList.remove('active');
+      }
+      down = null;
+    });
+  }
+
+  /* ---------- 内置侧栏内容（助手池/记忆库/日报）----------
+     点击图标 = 弹出日报式悬浮窗（级联锚点，✕ 关闭，再点同图标收起）；
+     拖出到画布 = 移动语义（源图标与抽屉视图移除）；悬浮窗被拖动 = 同样转画布面板并移除源 */
+  var VIEW_TITLES = { aids: '助手池', memory: '记忆库', daily: '今日日报' };
+  var floatSeq = 0;
+  function suppressClickOnce(el) {
+    var h = function (ev) { ev.stopPropagation(); ev.preventDefault(); el.removeEventListener('click', h, true); };
+    el.addEventListener('click', h, true);
+  }
+  function buildPanelFromView(view) {
+    var t = VIEW_TITLES[view] || '面板';
+    var src = document.getElementById('sbv-' + view);
+    var el = document.createElement('article');
+    el.className = 'panel';
+    el.innerHTML =
+      '<header class="panel-head"><span class="pnum">✦</span><span class="ptitle">' + t + '</span>' +
+      '<span class="psub">来自侧边栏</span><button class="pdock" title="收进侧边栏">⇲</button></header>' +
+      '<div class="panel-body">' + (src ? src.innerHTML : '') + '</div>';
+    return el;
+  }
+  function removeBuiltInEntry(btn) {
+    var srcView = document.getElementById('sbv-' + btn.dataset.view);
+    if (srcView) srcView.remove();
+    btn.remove();
+  }
+  function toggleBuiltInFloat(btn) {
+    if (btn._float && document.body.contains(btn._float)) {
+      btn._float.remove();
+      btn._float = null;
+      btn.classList.remove('active');
+      return;
+    }
+    var grid = document.querySelector('.scene.on .grid');
+    if (!grid) return;
+    ensureFree(grid);
+    var el = buildPanelFromView(btn.dataset.view);
+    var w = Math.min(320, grid.clientWidth - 12), h = Math.min(380, grid.clientHeight - 12);
+    grid.appendChild(el);
+    addHandles(el);
+    var xb = document.createElement('button');
+    xb.className = 'pclose';
+    xb.dataset.floatMode = 'ephemeral';
+    xb.title = '关闭悬浮窗';
+    xb.textContent = '✕';
+    el.querySelector('.panel-head').appendChild(xb);
+    el._srcIcon = btn;
+    var n = floatSeq++ % 8;
+    el.style.position = 'absolute';
+    el.style.width = w + 'px';
+    el.style.height = h + 'px';
+    el.style.left = Math.max(0, Math.min(8 + n * 24, grid.clientWidth - w)) + 'px';
+    el.style.top = Math.max(0, Math.min(8 + n * 24, grid.clientHeight - h)) + 'px';
+    btn._float = el;
+    btn.classList.add('active');
+  }
+  function bindBuiltInDrag(btn) {
+    var down = null, ghost = null;
+    function moveGhost(e) {
+      var gg = ghost.grid.getBoundingClientRect();
+      var nx = Math.max(0, Math.min(e.clientX - gg.left - ghost.w / 2, ghost.grid.clientWidth - ghost.w));
+      var ny = Math.max(0, Math.min(e.clientY - gg.top - 20, ghost.grid.clientHeight - ghost.h));
+      ghost.el.style.left = nx + 'px';
+      ghost.el.style.top = ny + 'px';
+    }
+    btn.addEventListener('pointerdown', function (e) {
+      if (e.button !== 0) return;
+      down = { x: e.clientX, y: e.clientY, id: e.pointerId, started: false };
+      try { btn.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+      e.preventDefault();
+    });
+    btn.addEventListener('pointermove', function (e) {
+      if (!down || e.pointerId !== down.id) return;
+      if (!down.started) {
+        if (Math.abs(e.clientX - down.x) < 6 && Math.abs(e.clientY - down.y) < 6) return;
+        down.started = true;
+        if (btn._float) { btn._float.remove(); btn._float = null; btn.classList.remove('active'); }
+        var grid = document.querySelector('.scene.on .grid');
+        if (!grid) { down = null; return; }
+        ensureFree(grid);
+        var el = buildPanelFromView(btn.dataset.view);
+        var w = Math.min(320, grid.clientWidth - 12), h = Math.min(380, grid.clientHeight - 12);
+        el.style.position = 'absolute';
+        el.style.width = w + 'px';
+        el.style.height = h + 'px';
+        grid.appendChild(el);
+        addHandles(el);
+        el.classList.add('undocking');
+        el.style.zIndex = 45;
+        ghost = { el: el, grid: grid, w: w, h: h };
+        moveGhost(e);
+      } else moveGhost(e);
+    });
+    function finish(e) {
+      if (!down) return;
+      var wasDrag = down.started;
+      down = null;
+      if (!wasDrag || !ghost) return;            // 原地点击 → 放行 click = 弹悬浮窗
+      var rr = railEl.getBoundingClientRect();
+      var overRail = e.clientX >= rr.left && e.clientX <= rr.right && e.clientY >= rr.top && e.clientY <= rr.bottom;
+      if (overRail) {
+        ghost.el.remove();                       // 拖回图标条 = 取消
+      } else {
+        ghost.el.classList.remove('undocking');  // 落画布 = 定格成面板
+        ghost.el.style.zIndex = '';
+        removeBuiltInEntry(btn);                 // 移动语义：源图标 + 抽屉视图一并移除
+      }
+      suppressClickOnce(btn);
+      ghost = null;
+    }
+    btn.addEventListener('pointerup', finish);
+    btn.addEventListener('pointercancel', function () {
+      if (down && down.started && ghost) ghost.el.remove();
+      down = null; ghost = null;
+    });
+  }
+  document.querySelectorAll('.sb-item[data-view]').forEach(function (btn) {
+    bindBuiltInDrag(btn);
+    btn.addEventListener('click', function () { toggleBuiltInFloat(btn); });
+  });
+
+  /* 悬浮窗 ✕：dock 模式 = 收回侧边栏；ephemeral 模式 = 直接关闭 */
+  document.addEventListener('click', function (e) {
+    var c = e.target.closest ? e.target.closest('.pclose') : null;
+    if (!c) return;
+    var panel = c.closest('.panel');
+    if (!panel) return;
+    if (c.dataset.floatMode === 'dock') {
+      var rec = null;
+      docked.forEach(function (r) { if (r.el === panel) rec = r; });
+      if (rec) {
+        rec.floating = false;
+        panel.style.display = 'none';
+        var icon = findIconBtn(rec);
+        if (icon) icon.classList.remove('active');
+      }
+    } else {
+      var src = panel._srcIcon;
+      panel.remove();
+      if (src) { src.classList.remove('active'); src._float = null; }
+    }
+  });
+
+  var drag = null;
+  var dragTicker = null;
+
+  /* 移动/吸附的统一判定：pointermove 与定时器共用同一份逻辑。
+     定时器保证「按住左键不动」时，停留 1s 吸附与侧栏 1s 收纳照样推进
+     （原先只在 pointermove 里算 now-since，鼠标一停就永远不触发）。 */
+  function applyMoveTick(now) {
+    var d = drag;
+    if (!d || d.mode !== 'mv' || !d.moved) return;
+    var dx = d.cx - d.sx, dy = d.cy - d.sy;
+    var grid = d.grid, p = d.p;
+    var layer = guideLayer(grid);
+    var vs = [], hs = [];
+    var GW = grid.clientWidth, GH = grid.clientHeight;
+    var rawX = Math.max(0, Math.min(d.l + dx, GW - d.w));
+    var rawY = Math.max(0, Math.min(d.t + dy, GH - d.h));
+    var tX = edgeTargets(grid, p, 'x');
+    tX.push({ v: 0, q: null }, { v: GW, q: null }, { v: GW / 2, q: null });
+    var tY = edgeTargets(grid, p, 'y');
+    tY.push({ v: 0, q: null }, { v: GH, q: null }, { v: GH / 2, q: null });
+    var nx, ny, bx = null, by = null;
+
+    if (d.lockX) {
+      if (Math.abs(rawX - (d.lockX.pos - d.lockX.off)) > ESCAPE) {
+        d.lockX = null; d.pendX = null; nx = rawX;
+      } else {
+        nx = Math.max(0, Math.min(d.lockX.pos - d.lockX.off, GW - d.w));
+        bx = { pos: d.lockX.pos, q: d.lockX.q, locked: true };
+      }
+    }
+    if (!d.lockX) {
+      nx = rawX;
+      var candX = bestSnap2(tX, [{ v: nx }, { v: nx + d.w / 2 }, { v: nx + d.w }], SHOW_T);
+      if (candX) {
+        if (d.pendX && d.pendX.pos === candX.pos && now - d.pendX.since >= DWELL) {
+          d.lockX = { pos: candX.pos, q: candX.q,
+            off: candX.mi === 0 ? 0 : (candX.mi === 1 ? d.w / 2 : d.w) };
+          nx = Math.max(0, Math.min(d.lockX.pos - d.lockX.off, GW - d.w));
+          bx = { pos: candX.pos, q: candX.q, locked: true };
+        } else {
+          if (!d.pendX || d.pendX.pos !== candX.pos) d.pendX = { pos: candX.pos, since: now };
+          bx = { pos: candX.pos, q: candX.q, locked: false };   // 只显示，不吸附
+        }
+      } else { d.pendX = null; }
+    }
+
+    if (d.lockY) {
+      if (Math.abs(rawY - (d.lockY.pos - d.lockY.off)) > ESCAPE) {
+        d.lockY = null; d.pendY = null; ny = rawY;
+      } else {
+        ny = Math.max(0, Math.min(d.lockY.pos - d.lockY.off, GH - d.h));
+        by = { pos: d.lockY.pos, q: d.lockY.q, locked: true };
+      }
+    }
+    if (!d.lockY) {
+      ny = rawY;
+      var candY = bestSnap2(tY, [{ v: ny }, { v: ny + d.h / 2 }, { v: ny + d.h }], SHOW_T);
+      if (candY) {
+        if (d.pendY && d.pendY.pos === candY.pos && now - d.pendY.since >= DWELL) {
+          d.lockY = { pos: candY.pos, q: candY.q,
+            off: candY.mi === 0 ? 0 : (candY.mi === 1 ? d.h / 2 : d.h) };
+          ny = Math.max(0, Math.min(d.lockY.pos - d.lockY.off, GH - d.h));
+          by = { pos: candY.pos, q: candY.q, locked: true };
+        } else {
+          if (!d.pendY || d.pendY.pos !== candY.pos) d.pendY = { pos: candY.pos, since: now };
+          by = { pos: candY.pos, q: candY.q, locked: false };   // 只显示，不吸附
+        }
+      } else { d.pendY = null; }
+    }
+
+    p.style.left = nx + 'px';
+    p.style.top = ny + 'px';
+
+    /* 拖到侧边栏图标条上停留 ≥1s → 收进侧边栏 */
+    var rr = railEl.getBoundingClientRect();
+    if (d.cx >= rr.left && d.cx <= rr.right && d.cy >= rr.top && d.cy <= rr.bottom) {
+      if (!d.overSince) d.overSince = now;
+      sidebarEl.classList.add('dock-hover');
+      if (now - d.overSince >= DOCK_DELAY) { dockActivePanel(); return; }
+    } else if (d.overSince) {
+      d.overSince = null;
+      sidebarEl.classList.remove('dock-hover');
+    }
+
+    if (bx) { var c1 = coverage(p, bx.q, grid, 'x'); vs.push({ x: bx.pos, top: c1.top, bottom: c1.bottom, locked: bx.locked }); }
+    if (by) { var c2 = coverage(p, by.q, grid, 'y'); hs.push({ y: by.pos, left: c2.left, right: c2.right, locked: by.locked }); }
+    drawGuides(layer, vs, hs);
+  }
+
+  document.addEventListener('pointerdown', function (e) {
+    if (e.button !== 0) return;
+    var rz = e.target.closest ? e.target.closest('.rz') : null;
+    var panel = e.target.closest ? e.target.closest('.panel') : null;
+    if (!panel) return;
+    var grid = panel.parentElement;
+    if (!grid || !grid.classList.contains('grid')) return;
+    var head = e.target.closest ? e.target.closest('.panel-head') : null;
+    if (rz) {
+      ensureFree(grid);
+      drag = { mode: 'rz', dir: rz.dataset.dir, p: panel, grid: grid,
+        sx: e.clientX, sy: e.clientY,
+        l: panel.offsetLeft, t: panel.offsetTop, w: panel.offsetWidth, h: panel.offsetHeight };
+      panel.classList.add('dragging');
+    } else if (head && !e.target.closest('.pdock,.pclose,.pexpand')) {
+      ensureFree(grid);
+      drag = { mode: 'mv', p: panel, grid: grid,
+        sx: e.clientX, sy: e.clientY, cx: e.clientX, cy: e.clientY,
+        l: panel.offsetLeft, t: panel.offsetTop, w: panel.offsetWidth, h: panel.offsetHeight, moved: false };
+      /* 定时器：鼠标静止时仍推进 dwell 判定 */
+      dragTicker = setInterval(function () { applyMoveTick(performance.now()); }, 60);
+    } else return;
+    try { panel.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+    e.preventDefault();
+  });
+
+  document.addEventListener('pointermove', function (e) {
+    if (!drag) return;
+    var dx = e.clientX - drag.sx, dy = e.clientY - drag.sy;
+    var grid = drag.grid, p = drag.p;
+    var layer = guideLayer(grid);
+    var vs = [], hs = [];
+
+    if (drag.mode === 'mv') {
+      drag.cx = e.clientX; drag.cy = e.clientY;             // 供定时器复用最新指针位置
+      if (!drag.moved) {
+        if (Math.abs(dx) < 5 && Math.abs(dy) < 5) return;   // 5px 内算点击
+        drag.moved = true;
+        p.style.zIndex = 40;
+        p.classList.add('dragging');
+      }
+      applyMoveTick(performance.now());
+    } else { /* 缩放：八向，移动边也参与吸附 */
+      var dir = drag.dir;
+      var l = drag.l, t = drag.t, w = drag.w, h = drag.h;
+      var GW2 = grid.clientWidth, GH2 = grid.clientHeight;
+      var tX2 = edgeTargets(grid, p, 'x'); tX2.push({ v: 0, q: null }, { v: GW2, q: null });
+      var tY2 = edgeTargets(grid, p, 'y'); tY2.push({ v: 0, q: null }, { v: GH2, q: null });
+      if (dir.indexOf('e') >= 0) {
+        w = drag.w + dx;
+        var b1 = bestSnap(tX2, drag.l + w);
+        if (b1) { w = b1.pos - drag.l; var c3 = coverage(p, b1.q, grid, 'x'); vs.push({ x: b1.pos, top: c3.top, bottom: c3.bottom }); }
+      }
+      if (dir.indexOf('w') >= 0) {
+        l = drag.l + dx; w = drag.w - dx;
+        var b2 = bestSnap(tX2, l);
+        if (b2) { l = b2.pos; w = drag.l + drag.w - l; var c4 = coverage(p, b2.q, grid, 'x'); vs.push({ x: b2.pos, top: c4.top, bottom: c4.bottom }); }
+      }
+      if (dir.indexOf('s') >= 0) {
+        h = drag.h + dy;
+        var b3 = bestSnap(tY2, drag.t + h);
+        if (b3) { h = b3.pos - drag.t; var c5 = coverage(p, b3.q, grid, 'y'); hs.push({ y: b3.pos, left: c5.left, right: c5.right }); }
+      }
+      if (dir.indexOf('n') >= 0) {
+        t = drag.t + dy; h = drag.h - dy;
+        var b4 = bestSnap(tY2, t);
+        if (b4) { t = b4.pos; h = drag.t + drag.h - t; var c6 = coverage(p, b4.q, grid, 'y'); hs.push({ y: b4.pos, left: c6.left, right: c6.right }); }
+      }
+      if (w < MIN_W) { if (dir.indexOf('w') >= 0) l = drag.l + drag.w - MIN_W; w = MIN_W; }
+      if (h < MIN_H) { if (dir.indexOf('n') >= 0) t = drag.t + drag.h - MIN_H; h = MIN_H; }
+      p.style.left = l + 'px'; p.style.top = t + 'px';
+      p.style.width = w + 'px'; p.style.height = h + 'px';
+      drawGuides(layer, vs, hs);
+    }
+  });
+
+  function endDrag() {
+    if (!drag) return;
+    if (dragTicker) { clearInterval(dragTicker); dragTicker = null; }
+    drag.p.classList.remove('dragging');
+    drag.p.style.zIndex = '';
+    var layer = drag.grid.querySelector('.guide-layer');
+    if (layer) { layer.classList.remove('on'); layer.innerHTML = ''; }
+    sidebarEl.classList.remove('dock-hover');
+    /* 悬浮窗状态的面板被**真拖动** → 转为画布面板，图标与 ✕ 移除
+       （单击标题栏/✕/⇲ 不算拖动，否则点 ✕ 会被误判成拖出，图标被误删） */
+    if (drag.mode === 'mv' && drag.moved) {
+      var floated = null;
+      docked.forEach(function (r) { if (r.el === drag.p && r.floating) floated = r; });
+      if (floated) {
+        floated.floating = false;
+        removeIcon(floated);
+        var xb = drag.p.querySelector('.pclose');
+        if (xb) xb.remove();
+      }
+      /* 侧栏内置内容的悬浮窗被拖动 → 转画布面板（移动语义，移除源入口） */
+      if (drag.p._srcIcon) {
+        var ic = drag.p._srcIcon;
+        drag.p._srcIcon = null;
+        var xb2 = drag.p.querySelector('.pclose');
+        if (xb2) xb2.remove();
+        ic.classList.remove('active');
+        removeBuiltInEntry(ic);
+      }
+    }
+    drag = null;
+  }
+  document.addEventListener('pointerup', endDrag);
+  document.addEventListener('pointercancel', endDrag);
+})();
+
+/* ============================================================
+   左侧栏交互已统一为「悬浮窗」模式（2026-11-22 反馈）：
+   点图标弹出与画布面板同款的悬浮窗，✕ 关闭；抽屉机制退役。
+   实现在拖拽模块内的 toggleBuiltInFloat / toggleFloat / .pclose 委托。
+   ============================================================ */
+</script>
+</body>
+</html>
